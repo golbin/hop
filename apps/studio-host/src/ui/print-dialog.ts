@@ -15,7 +15,11 @@ interface PrintDialogOptions {
 
 const PRINT_ROOT_ID = 'hop-print-root';
 const PRINT_STYLE_ID = 'hop-print-style';
-const PRINT_PAGE_HEIGHT_GUARD_MM = 0.1;
+const CSS_PX_PER_MM = 96 / 25.4;
+// WebKit (macOS WKWebView) paginates print output on whole CSS pixels. A page box that is
+// even a fraction of a pixel taller than that, followed by a forced page break, spills onto
+// an extra blank sheet, so keep the box a whole pixel inside the printable page height.
+const PRINT_PAGE_HEIGHT_GUARD_PX = 1;
 
 export async function openPrintDialog(
   document: PrintableDocument,
@@ -33,6 +37,7 @@ export async function openPrintDialog(
     pageCount,
     widthMm,
     heightMm,
+    contentHeightPx: printContentHeightPx(pageInfo.height, heightMm),
   });
   for (let i = 0; i < pageCount; i += 1) {
     options.onStatus?.(t('hop.status.preparingPrint', { current: i + 1, total: pageCount }));
@@ -65,11 +70,19 @@ export async function openPrintDialog(
   }
 }
 
+// The paper may be the document's exact size or the rounded @page size, whichever is smaller
+// (e.g. Legal 355.6mm is declared as 356mm), so stay inside both.
+export function printContentHeightPx(pageHeightPx: number, pageHeightMm: number): number {
+  const declaredPageHeightPx = pageHeightMm * CSS_PX_PER_MM;
+  return Math.floor(Math.min(pageHeightPx, declaredPageHeightPx)) - PRINT_PAGE_HEIGHT_GUARD_PX;
+}
+
 function renderPrintDocumentShell(payload: {
   fileName: string;
   pageCount: number;
   widthMm: number;
   heightMm: number;
+  contentHeightPx: number;
 }): HTMLElement {
   removePrintDocument();
 
@@ -101,7 +114,7 @@ function renderPrintDocumentShell(payload: {
     }
     #${PRINT_ROOT_ID} .hop-print-page {
       width: ${payload.widthMm}mm;
-      height: calc(${payload.heightMm}mm - ${PRINT_PAGE_HEIGHT_GUARD_MM}mm);
+      height: ${payload.contentHeightPx}px;
       margin: 0 !important;
       padding: 0 !important;
       overflow: hidden;
