@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PageInfo } from '@/core/types';
-import { isSafePrintSvgReference, openPrintDialog } from './print-dialog';
+import { isSafePrintSvgReference, openPrintDialog, printContentHeightPx } from './print-dialog';
 
 class FakeElement {
   id = '';
@@ -204,9 +204,25 @@ describe('openPrintDialog', () => {
 
     const printStyle = fakeDocument.head.children.find((child) => child.id === 'hop-print-style');
     expect(printStyle?.textContent).toContain('@page { size: 210mm 297mm; margin: 0; }');
-    expect(printStyle?.textContent).toContain('height: calc(297mm - 0.1mm);');
+    expect(printStyle?.textContent).toContain('height: 1121px;');
     expect(printStyle?.textContent).toContain('.hop-print-page:last-child');
     expect(printStyle?.textContent).toContain('break-after: auto;');
+  });
+
+  it('keeps every page box of a multi-page A4 document below the whole-pixel page height', async () => {
+    const doc = {
+      fileName: 'test.hwp',
+      pageCount: 3,
+      getPageInfo: vi.fn(() => pageInfo({ width: 793.7066666666667, height: 1122.5066666666667 })),
+      renderPageSvg: vi.fn(() => '<svg></svg>'),
+    };
+
+    await openPrintDialog(doc, { print: printMock });
+
+    const printStyle = fakeDocument.head.children.find((child) => child.id === 'hop-print-style');
+    // 297mm - 0.1mm (1122.14px) still spilled every non-last page onto a blank sheet in WebKit.
+    expect(printStyle?.textContent).toContain('height: 1121px;');
+    expect(printStyle?.textContent).toContain('break-after: page;');
   });
 
   it('rejects malformed SVG gracefully', async () => {
@@ -233,5 +249,23 @@ describe('openPrintDialog', () => {
 
     const win = (globalThis as Record<string, unknown>).window as Record<string, ReturnType<typeof vi.fn>>;
     expect(win.addEventListener).toHaveBeenCalledWith('afterprint', expect.any(Function), { once: true });
+  });
+});
+
+describe('printContentHeightPx', () => {
+  it.each([
+    ['A4 portrait', 1122.5066666666667, 297, 1121],
+    ['A4 landscape', 793.7066666666667, 210, 792],
+    ['A5 portrait', 793.7066666666667, 210, 792],
+    ['B4 portrait', 1375.7466666666667, 364, 1374],
+    ['Letter portrait', 1056, 279, 1053],
+    ['Legal portrait', 1344, 356, 1343],
+  ])('fits %s inside both the document and the declared @page height', (_label, heightPx, heightMm, expected) => {
+    const contentHeight = printContentHeightPx(heightPx, heightMm);
+
+    expect(contentHeight).toBe(expected);
+    expect(contentHeight).toBeLessThan(heightPx);
+    expect(contentHeight).toBeLessThan((heightMm * 96) / 25.4);
+    expect(Number.isInteger(contentHeight)).toBe(true);
   });
 });
