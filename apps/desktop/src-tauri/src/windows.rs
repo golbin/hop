@@ -47,7 +47,6 @@ pub fn create_editor_window_with_label(app: &AppHandle, label: &str) -> Result<(
         .map_err(|e| crate::ui_text::text_with("window.createFailed", &[&e]))?;
     install_editor_window_minimum_with_size(&window, geometry.min_width, geometry.min_height);
     configure_editor_webview(app, &window);
-    attach_pending_open_cleanup(app, &window);
     let _ = window.set_focus();
 
     Ok(())
@@ -173,6 +172,12 @@ pub fn configure_editor_webview(app: &AppHandle, window: &WebviewWindow) {
     let app = app.clone();
     let label = window.label().to_string();
     window.on_window_event(move |event| {
+        if matches!(event, WindowEvent::Destroyed) {
+            app.state::<crate::state::AppState>()
+                .pending_open_paths
+                .take_for_window(&label);
+            return;
+        }
         let WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) = event else {
             return;
         };
@@ -185,18 +190,6 @@ pub fn configure_editor_webview(app: &AppHandle, window: &WebviewWindow) {
             "hop-open-paths",
             serde_json::json!({ "paths": paths }),
         );
-    });
-}
-
-fn attach_pending_open_cleanup(app: &AppHandle, window: &WebviewWindow) {
-    let app = app.clone();
-    let label = window.label().to_string();
-    window.on_window_event(move |event| {
-        if matches!(event, WindowEvent::Destroyed) {
-            app.state::<crate::state::AppState>()
-                .pending_open_paths
-                .discard_for_window(&label);
-        }
     });
 }
 

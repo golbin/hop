@@ -23,8 +23,6 @@ use std::{env, ffi::OsStr};
 #[cfg(target_os = "macos")]
 use tauri::RunEvent;
 use tauri::{AppHandle, Manager};
-#[cfg(not(target_os = "macos"))]
-use tauri::Emitter;
 
 use commands::{
     cancel_app_quit, check_external_modification, clear_recent_documents, close_document,
@@ -54,9 +52,6 @@ pub fn run() {
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             let paths = document_paths_from_args(&args, &cwd);
-            if paths.is_empty() {
-                return;
-            }
             open_external_documents(app, paths);
         }))
         .setup(|app| {
@@ -65,7 +60,7 @@ pub fn run() {
             #[cfg(not(target_os = "macos"))]
             app.set_menu(tauri::menu::Menu::new(app)?)?;
             #[cfg(not(target_os = "macos"))]
-            queue_open_paths(app.handle(), startup_document_paths());
+            open_external_documents(app.handle(), startup_document_paths());
             if let Some(window) = app.get_webview_window("main") {
                 windows::install_editor_window_minimum(&window);
                 windows::configure_editor_webview(app.handle(), &window);
@@ -120,8 +115,7 @@ pub fn run() {
 
             if let RunEvent::Opened { urls } = &event {
                 let paths = urls
-                    .clone()
-                    .into_iter()
+                    .iter()
                     .filter_map(|url| url.to_file_path().ok())
                     .filter_map(document_path_from_path)
                     .collect();
@@ -135,57 +129,22 @@ pub fn run() {
     });
 }
 
-#[cfg(not(target_os = "macos"))]
-fn queue_open_paths(app: &AppHandle, paths: Vec<String>) {
-    if paths.is_empty() {
-        return;
-    }
-
-    app.state::<AppState>()
-        .pending_open_paths
-        .queue_global(paths.iter().cloned());
-
-    let payload = serde_json::json!({ "paths": paths });
-    if let Some(label) = crate::windows::target_window_label(app) {
-        let _ = app.emit_to(label, "hop-open-paths", payload);
-    } else {
-        let _ = app.emit("hop-open-paths", payload);
-    }
-}
-
 fn open_external_documents(app: &AppHandle, paths: Vec<String>) {
-    let mut paths = paths.into_iter().peekable();
-    #[cfg(target_os = "macos")]
-    if let Some(path) = paths.peek() {
-        if app.state::<AppState>().pending_open_paths.claim_initial_window(path) {
-            paths.next();
-        }
-    }
-    if paths.peek().is_none() {
+    let labels = app.state::<AppState>().pending_open_paths.assign(paths);
+    if labels.is_empty() {
         return;
     }
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        for path in paths {
-            if let Err(error) = open_path_in_new_window(&app, path) {
+        for label in labels {
+            if let Err(error) = windows::create_editor_window_with_label(&app, &label) {
+                app.state::<AppState>()
+                    .pending_open_paths
+                    .take_for_window(&label);
                 eprintln!("[open] 새 창 파일 열기 준비 실패: {}", error);
             }
         }
     });
-}
-
-fn open_path_in_new_window(app: &AppHandle, path: String) -> Result<(), String> {
-    let label = crate::windows::new_editor_window_label();
-    app.state::<AppState>()
-        .pending_open_paths
-        .queue_for_window(&label, [path]);
-    if let Err(error) = crate::windows::create_editor_window_with_label(app, &label) {
-        app.state::<AppState>()
-            .pending_open_paths
-            .discard_for_window(&label);
-        return Err(error);
-    }
-    Ok(())
 }
 
 fn document_paths_from_args(args: &[String], cwd: &str) -> Vec<String> {

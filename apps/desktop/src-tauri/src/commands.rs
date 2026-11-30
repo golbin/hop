@@ -59,11 +59,12 @@ pub fn open_document_tracking(
 }
 
 #[tauri::command]
-pub fn take_pending_open_paths(
-    window: WebviewWindow,
-    state: State<'_, AppState>,
-) -> Result<Vec<String>, String> {
-    state.pending_open_paths.take_for_window(window.label())
+pub fn take_pending_open_paths(window: WebviewWindow, state: State<'_, AppState>) -> Vec<String> {
+    state
+        .pending_open_paths
+        .take_for_window(window.label())
+        .into_iter()
+        .collect()
 }
 
 #[tauri::command]

@@ -65,11 +65,10 @@ export async function setupDesktopEvents({
 
   await currentWindow.listen('hop-open-paths', async (event) => {
     const payload = event.payload as { paths?: string[] };
-    const pending = await desktop.takePendingOpenPaths?.();
     await openLatestDesktopDocument({
       bridge: desktop,
       eventBus,
-      paths: [...(payload.paths ?? []), ...(pending ?? [])],
+      paths: payload.paths ?? [],
       setMessage,
     });
   });

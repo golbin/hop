@@ -136,8 +136,6 @@ const MESSAGES: &[(&str, &str, &str)] = &[
     ("font.unsupportedExtension", "지원하지 않는 로컬 폰트 확장자입니다: {}", "Unsupported local font file type: {}"),
     ("font.outsideDirs", "지원된 로컬 폰트 디렉터리 밖의 파일입니다: {}", "The file is outside the supported local font folders: {}"),
     ("font.readFailed", "로컬 폰트 파일을 읽을 수 없습니다: {} ({})", "Cannot read the local font file: {} ({})"),
-    ("open.windowQueueLockFailed", "창별 대기 중인 파일 열기 큐 잠금 실패", "Could not lock the pending file queue for the window"),
-    ("open.queueLockFailed", "대기 중인 파일 열기 큐 잠금 실패", "Could not lock the pending file queue"),
     ("quit.lockFailed", "앱 종료 상태 잠금 실패", "Could not lock the quit state"),
     ("quit.emitFailed", "앱 종료 이벤트 전송 실패 ({}): {}", "Failed to send the quit event ({}): {}"),
     ("update.notReady", "새 업데이트가 준비되지 않았습니다.", "No new update is ready."),

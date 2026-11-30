@@ -46,14 +46,14 @@ describe('desktop events', () => {
     expect(currentWindow.listen).not.toHaveBeenCalled();
   });
 
-  it('opens the latest supported document path from app events and pending paths', async () => {
+  it('opens its assigned startup document once and handles later drops independently', async () => {
     const { windowHandlers } = installTauriMocks();
     (globalThis as { window?: unknown }).window = { __TAURI_INTERNALS__: {} };
     installDocumentStub();
 
     const loaded = { docInfo: { pageCount: 1 }, message: 'loaded' };
     const bridge = {
-      takePendingOpenPaths: vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce(['pending.HWP']),
+      takePendingOpenPaths: vi.fn().mockResolvedValueOnce(['pending.HWP']),
       openDocumentByPath: vi.fn().mockResolvedValue(loaded),
     };
     const eventBus = { emit: vi.fn() };
@@ -70,7 +70,8 @@ describe('desktop events', () => {
       payload: { paths: ['first.hwp', 'notes.txt'] },
     });
 
-    expect(bridge.openDocumentByPath).toHaveBeenCalledWith('pending.HWP');
+    expect(bridge.takePendingOpenPaths).toHaveBeenCalledTimes(1);
+    expect(bridge.openDocumentByPath.mock.calls).toEqual([['pending.HWP'], ['first.hwp']]);
     expect(eventBus.emit).toHaveBeenCalledWith('desktop-document-loaded', loaded);
   });
 
