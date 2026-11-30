@@ -11,7 +11,8 @@
       "command/commands/file": "c38806f48d907b55f64a0e1dec59ed163ac8941329b2f8ae98d02e18a3fe0185",
       "ui/about-dialog": "fb42625816fe8bbaac2de2c7e8b8044fa592374a89c3e312ce2cb76b58cf8d63",
       "ui/toolbar": "c002d7d96f9dde577328f476ff9d23ebe436a33cf38602dc6ac6795896987467",
-      "core/link-navigation": "c5d9b96eb5c6209cf922d644ad893a9f89a4256a03a8e377bef83fe13f16b143"
+      "core/link-navigation": "c5d9b96eb5c6209cf922d644ad893a9f89a4256a03a8e377bef83fe13f16b143",
+      "ui/hyperlink-dialog": "b8be817846fe2ce8ed29184e01e409f90892162ea6321d2f5916f6425357f8a4"
     },
     "assets": {
       "public/images/icon_small_ko_dark.svg": "9d02ea0b8c1d399a89290d97613759826f19f3e3f392b6d79dcf6109e7e15fa6"
@@ -152,6 +153,11 @@
       "id": "core/link-navigation",
       "strategy": "extension",
       "reason": "Open verified document web links using the desktop browser."
+    },
+    {
+      "id": "ui/hyperlink-dialog",
+      "strategy": "extension",
+      "reason": "Preview document web links in the system browser from the desktop editor."
     }
   ]
 }
