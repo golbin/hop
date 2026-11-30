@@ -21,7 +21,9 @@ use std::path::{Path, PathBuf};
 use std::{env, ffi::OsStr};
 #[cfg(target_os = "macos")]
 use tauri::RunEvent;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
+#[cfg(not(target_os = "macos"))]
+use tauri::Emitter;
 
 use commands::{
     cancel_app_quit, check_external_modification, clear_recent_documents, close_document,
@@ -54,15 +56,7 @@ pub fn run() {
             if paths.is_empty() {
                 return;
             }
-            #[cfg(target_os = "macos")]
-            queue_open_paths(app, paths);
-            #[cfg(not(target_os = "macos"))]
-            {
-                let app = app.clone();
-                tauri::async_runtime::spawn_blocking(move || {
-                    open_paths_in_new_windows(&app, paths);
-                });
-            }
+            open_external_documents(app, paths);
         }))
         .setup(|app| {
             #[cfg(target_os = "macos")]
@@ -129,7 +123,7 @@ pub fn run() {
                     .filter_map(|url| url.to_file_path().ok())
                     .filter_map(document_path_from_path)
                     .collect();
-                queue_open_paths(app, paths);
+                open_external_documents(app, paths);
             }
 
             if let Err(error) = app_quit::handle_run_event(app, &event) {
@@ -139,6 +133,7 @@ pub fn run() {
     });
 }
 
+#[cfg(not(target_os = "macos"))]
 fn queue_open_paths(app: &AppHandle, paths: Vec<String>) {
     if paths.is_empty() {
         return;
@@ -156,16 +151,27 @@ fn queue_open_paths(app: &AppHandle, paths: Vec<String>) {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
-fn open_paths_in_new_windows(app: &AppHandle, paths: Vec<String>) {
-    for path in paths {
-        if let Err(error) = open_path_in_new_window(app, path) {
-            eprintln!("[open] 새 창 파일 열기 준비 실패: {}", error);
+fn open_external_documents(app: &AppHandle, paths: Vec<String>) {
+    let mut paths = paths.into_iter().peekable();
+    #[cfg(target_os = "macos")]
+    if let Some(path) = paths.peek() {
+        if app.state::<AppState>().pending_open_paths.claim_initial_window(path) {
+            paths.next();
         }
     }
+    if paths.peek().is_none() {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        for path in paths {
+            if let Err(error) = open_path_in_new_window(&app, path) {
+                eprintln!("[open] 새 창 파일 열기 준비 실패: {}", error);
+            }
+        }
+    });
 }
 
-#[cfg(not(target_os = "macos"))]
 fn open_path_in_new_window(app: &AppHandle, path: String) -> Result<(), String> {
     let label = crate::windows::new_editor_window_label();
     app.state::<AppState>()
