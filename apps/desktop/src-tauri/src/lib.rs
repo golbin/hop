@@ -15,6 +15,7 @@ mod state;
 mod ui_text;
 #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 mod updates;
+mod web_links;
 mod windows;
 
 use std::path::{Path, PathBuf};
@@ -97,6 +98,7 @@ pub fn run() {
             check_external_modification,
             take_pending_open_paths,
             reveal_in_folder,
+            web_links::open_web_link,
             list_recent_documents,
             clear_recent_documents,
             record_recent_document,

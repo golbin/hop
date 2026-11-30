@@ -22,10 +22,13 @@ validateManifest(manifest);
 export const hopOverrides = manifest.overrides;
 
 export function createHopOverrides(hopSrc: string) {
-  return hopOverrides.map(({ id }) => ({
+  const aliases = hopOverrides.map(({ id }) => ({
     find: `@/${id}`,
     replacement: resolve(hopSrc, id),
   }));
+  // The upstream hyperlink click handler uses a relative import for this module.
+  aliases.push({ find: '../core/link-navigation', replacement: resolve(hopSrc, 'core/link-navigation') });
+  return aliases;
 }
 
 function validateManifest(candidate: OverrideManifest): void {

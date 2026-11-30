@@ -109,6 +109,8 @@ const MESSAGES: &[(&str, &str, &str)] = &[
     ("fs.scopeFailed", "filesystem scope 갱신 실패: {}", "Failed to update file access: {}"),
     ("reveal.notFound", "파일 위치를 찾을 수 없습니다: {}", "Cannot find the file location: {}"),
     ("reveal.notLocalDir", "파일 위치가 로컬 디렉터리가 아닙니다: {}", "The file location is not a local folder: {}"),
+    ("link.invalid", "지원하지 않는 웹 주소입니다.", "Unsupported web address."),
+    ("link.openFailed", "기본 브라우저에서 링크를 열 수 없습니다.", "Cannot open the link in the default browser."),
     ("reveal.openFailed", "파일 위치를 열 수 없습니다: {}", "Cannot open the file location: {}"),
     ("print.dialogFailed", "인쇄 대화상자를 열 수 없습니다: {}", "Cannot open the print dialog: {}"),
     ("window.closeFailed", "창을 닫을 수 없습니다: {}", "Cannot close the window: {}"),
