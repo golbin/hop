@@ -11,7 +11,11 @@ import type { Catalog } from '@/upstream/i18n';
 import hopKo from './locales/ko';
 import hopEn from './locales/en';
 
-registerCatalog('ko', { ...upstreamKoCatalog, ...hopKo } as Catalog);
+registerCatalog('ko', {
+  ...upstreamKoCatalog,
+  ...hopKo,
+  'dialog.about.notice.text': '본 제품은 한컴의 HWP 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.',
+} as Catalog);
 registerCatalog('en', { ...upstreamEnCatalog, ...hopEn } as Catalog);
 
 export { getLocale, t };
