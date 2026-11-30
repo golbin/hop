@@ -139,10 +139,11 @@ export function installImagePaste(
       if (!applied) onError();
     }).catch(onError).finally(() => { pending = false; });
   };
-  editorInput.addEventListener('paste', onPaste, true);
+  const listener = new AbortController();
+  editorInput.addEventListener('paste', onPaste, { capture: true, signal: listener.signal });
   return () => {
     invalidate();
     unsubscribe.forEach(off => off());
-    editorInput.removeEventListener('paste', onPaste, true);
+    listener.abort();
   };
 }
