@@ -107,8 +107,9 @@ export function installImagePaste(
   const onPaste = (event: ClipboardEvent) => {
     if (!canPasteImage(input)) return;
     const clipboard = event.clipboardData;
-    if (!clipboard || /<!--\s*rhwp-studio-clipboard:/.test(clipboard.getData('text/html'))
-      || (wasm.clipboardHasControl() && clipboard.getData('text/plain') === wasm.getClipboardText())) return;
+    if (!clipboard || /<!--\s*rhwp-studio-clipboard:/.test(clipboard.getData('text/html'))) return;
+    const text = clipboard.getData('text/plain');
+    if (text && wasm.clipboardHasControl() && text === wasm.getClipboardText()) return;
     const file = Array.from(clipboard.items)
       .find(item => item.kind === 'file' && item.type.startsWith('image/'))?.getAsFile();
     if (!file) return;

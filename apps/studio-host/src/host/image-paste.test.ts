@@ -198,6 +198,18 @@ describe('image paste event lifecycle', () => {
     expect(h.input.executeOperation).not.toHaveBeenCalled();
   });
 
+  it('requires matching nonempty text to identify an internal control paste', async () => {
+    const h = pasteHarness();
+    vi.spyOn(h.wasm, 'clipboardHasControl').mockReturnValue(true);
+    const internalText = vi.spyOn(h.wasm, 'getClipboardText').mockReturnValue('picture');
+    expect(h.paste('', 'picture').defaultPrevented).toBe(false);
+    internalText.mockReturnValue('');
+    expect(h.paste().defaultPrevented).toBe(true);
+    h.decoded();
+    await vi.waitFor(() => expect(h.history).toHaveLength(1));
+    h.dispose();
+  });
+
   it('leaves internal clipboard images on the upstream path and removes listeners on disposal', () => {
     const h = pasteHarness();
     expect(h.paste('<!--rhwp-studio-clipboard:example-->').defaultPrevented).toBe(false);
