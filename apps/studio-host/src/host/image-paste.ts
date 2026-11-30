@@ -1,5 +1,5 @@
 import type { DocumentPosition, EventBus, WasmBridge } from '../upstream/core';
-import { DeleteSelectionCommand, type InputHandler } from '../upstream/editor';
+import { cellPathForEdit, DeleteSelectionCommand, type InputHandler } from '../upstream/editor';
 
 interface ClipboardImage {
   data: Uint8Array;
@@ -11,11 +11,11 @@ interface ClipboardImage {
 type Selection = ReturnType<InputHandler['getSelection']>;
 type PasteInput = Pick<InputHandler,
   'isActive' | 'isFormMode' | 'isInSeparateCaretSpace' | 'isInPictureObjectSelection'
-  | 'isInTableObjectSelection' | 'getCursorPosition' | 'getSelection' | 'executeOperation'>;
+  | 'isInTableObjectSelection' | 'isInCellSelectionMode' | 'getCursorPosition' | 'getSelection' | 'executeOperation'>;
 
 function canPasteImage(input: PasteInput): boolean {
   return input.isActive() && !input.isFormMode() && !input.isInSeparateCaretSpace()
-    && !input.isInPictureObjectSelection() && !input.isInTableObjectSelection();
+    && !input.isInPictureObjectSelection() && !input.isInTableObjectSelection() && !input.isInCellSelectionMode();
 }
 
 async function readImage(file: File): Promise<ClipboardImage> {
@@ -36,22 +36,15 @@ async function readImage(file: File): Promise<ClipboardImage> {
   }
 }
 
-function cellPath(position: DocumentPosition) {
-  if (position.parentParaIndex === undefined) return [];
-  return position.cellPath?.length ? position.cellPath : [{
-    controlIndex: position.controlIndex!,
-    cellIndex: position.cellIndex!,
-    cellParaIndex: position.cellParaIndex ?? position.paragraphIndex,
-  }];
-}
-
 export function insertInlineClipboardImage(
   wasm: WasmBridge,
   position: DocumentPosition,
   image: ClipboardImage,
 ): DocumentPosition {
-  const path = cellPath(position);
-  const inCell = path.length > 0;
+  const inCell = position.parentParaIndex !== undefined;
+  const path = inCell ? cellPathForEdit({
+    ...position, cellParaIndex: position.cellParaIndex ?? position.paragraphIndex,
+  }) : [];
   const parent = position.parentParaIndex ?? position.paragraphIndex;
   const page = wasm.getPageDef(position.sectionIndex);
   let maxWidth = page.width - page.marginLeft - page.marginRight - page.marginGutter;
@@ -105,14 +98,13 @@ export function installImagePaste(
   const unsubscribe = ['document-changed', 'document-mutated', 'document-swapped']
     .map(event => eventBus.on(event, invalidate));
   const onPaste = (event: ClipboardEvent) => {
-    if (!canPasteImage(input)) return;
     const clipboard = event.clipboardData;
-    if (!clipboard || /<!--\s*rhwp-studio-clipboard:/.test(clipboard.getData('text/html'))) return;
+    const file = clipboard && Array.from(clipboard.items)
+      .find(item => item.kind === 'file' && item.type.startsWith('image/'))?.getAsFile();
+    if (!file || !canPasteImage(input)) return;
+    if (/<!--\s*rhwp-studio-clipboard:/.test(clipboard.getData('text/html'))) return;
     const text = clipboard.getData('text/plain');
     if (text && wasm.clipboardHasControl() && text === wasm.getClipboardText()) return;
-    const file = Array.from(clipboard.items)
-      .find(item => item.kind === 'file' && item.type.startsWith('image/'))?.getAsFile();
-    if (!file) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     if (pending) { onError(); return; }

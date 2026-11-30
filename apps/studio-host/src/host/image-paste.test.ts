@@ -97,7 +97,7 @@ function pasteHarness() {
   const history: SnapshotCommand[] = [];
   const input = {
     isActive: () => true, isFormMode: () => false, isInSeparateCaretSpace: () => false,
-    isInPictureObjectSelection: () => false, isInTableObjectSelection: () => false,
+    isInPictureObjectSelection: () => false, isInTableObjectSelection: () => false, isInCellSelectionMode: () => false,
     getCursorPosition: () => position, getSelection: () => selection,
     executeOperation: vi.fn((descriptor: Parameters<InputHandler['executeOperation']>[0]) => {
       if (descriptor.kind !== 'snapshot') throw new Error('Expected a snapshot');
@@ -118,10 +118,10 @@ function pasteHarness() {
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:clipboard-image');
   const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
   const dispose = installImagePaste(container, { input, wasm, eventBus, onError });
-  const paste = (html = '', text = '') => {
+  const paste = (html = '', text = '', withImage = true) => {
     const event = new Event('paste', { cancelable: true });
     Object.defineProperty(event, 'clipboardData', { value: {
-      items: [{ kind: 'file', type: 'image/png', getAsFile: () => new File([image.data], 'image.png', { type: 'image/png' }) }],
+      items: withImage ? [{ kind: 'file', type: 'image/png', getAsFile: () => new File([image.data], 'image.png', { type: 'image/png' }) }] : [],
       getData: (type: string) => type === 'text/html' ? html : text,
     } });
     target.dispatchEvent(event);
@@ -196,6 +196,20 @@ describe('image paste event lifecycle', () => {
     await vi.waitFor(() => expect(h.onError).toHaveBeenCalledOnce());
     expect(h.revoke).toHaveBeenCalled();
     expect(h.input.executeOperation).not.toHaveBeenCalled();
+  });
+
+  it('leaves a block of selected table cells on the editor paste path', () => {
+    const h = pasteHarness();
+    vi.spyOn(h.input, 'isInCellSelectionMode').mockReturnValue(true);
+    expect(h.paste().defaultPrevented).toBe(false);
+    expect(h.input.executeOperation).not.toHaveBeenCalled();
+  });
+
+  it('leaves ordinary text pastes to the editor without querying the document', () => {
+    const h = pasteHarness();
+    const lookup = vi.spyOn(h.wasm, 'clipboardHasControl');
+    expect(h.paste('', 'plain text', false).defaultPrevented).toBe(false);
+    expect(lookup).not.toHaveBeenCalled();
   });
 
   it('requires matching nonempty text to identify an internal control paste', async () => {
