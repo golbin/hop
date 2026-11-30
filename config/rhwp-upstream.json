@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "source": "https://github.com/edwardkim/rhwp",
-  "version": "0.9.0",
-  "tag": "v0.9.0",
-  "commit": "c9095c5f67632e6721e800ccc7fb43ea49d26682",
+  "version": "0.9.1",
+  "tag": "v0.9.1",
+  "commit": "981ce66b4183b13c1a3b5907e04a8969c8c42034",
   "rustToolchain": "1.93.1",
   "wasmPackVersion": "0.14.0",
   "cargoPatches": {}

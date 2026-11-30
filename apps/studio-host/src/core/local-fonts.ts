@@ -48,6 +48,14 @@ export function resolveRendererLocalFont(name: string, style?: LocalFontStyleReq
     : upstreamLocalFonts.resolveRendererLocalFont(name, style);
 }
 
+export function resolveRendererLocalFontCandidates(name: string, style: LocalFontStyleRequest): LocalFontRecord[] {
+  if (isDesktopTauriRuntime() && !hasHostFontProvider()) {
+    const record = resolveDesktopFont(name);
+    return record ? [record] : [];
+  }
+  return upstreamLocalFonts.resolveRendererLocalFontCandidates(name, style);
+}
+
 export async function loadRendererLocalFont(record: LocalFontRecord): Promise<HostFontData | null> {
   if (record.hostReference || !isDesktopTauriRuntime()) {
     return upstreamLocalFonts.loadRendererLocalFont(record);

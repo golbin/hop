@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "upstream": {
-    "version": "0.9.0",
-    "commit": "c9095c5f67632e6721e800ccc7fb43ea49d26682",
+    "version": "0.9.1",
+    "commit": "981ce66b4183b13c1a3b5907e04a8969c8c42034",
     "counterparts": {
       "core/font-loader": "3c503a5328954fb1fdf2fbc1649e75b920c3252e9212c978053aa55087a66814",
-      "core/local-fonts": "37f51713e87eece3bcee9fc63e683dfbc09b970dd114850fcf23a961cf726e39",
+      "core/local-fonts": "31afb48f00f66dc76ebea9b2e089489da572e65a73be3e5cbe786f16debff8cd",
       "command/shortcut-map": "79717567371e1de04d84b247089419a1f0210492c6c3323e24888b6b6b2f4593",
       "command/commands/edit": "ba96c46b1d8d0a38397de3c6f63ecf36473c8752d1c79dd6e9c5509791dbde3e",
       "command/commands/file": "c38806f48d907b55f64a0e1dec59ed163ac8941329b2f8ae98d02e18a3fe0185",
-      "ui/about-dialog": "fb42625816fe8bbaac2de2c7e8b8044fa592374a89c3e312ce2cb76b58cf8d63",
+      "ui/about-dialog": "981b4c699b734af8481356bfbd9b37576a60cf57418b674bea67576dfbbe5ea2",
       "ui/toolbar": "c002d7d96f9dde577328f476ff9d23ebe436a33cf38602dc6ac6795896987467",
       "core/link-navigation": "c5d9b96eb5c6209cf922d644ad893a9f89a4256a03a8e377bef83fe13f16b143",
       "ui/hyperlink-dialog": "b8be817846fe2ce8ed29184e01e409f90892162ea6321d2f5916f6425357f8a4"

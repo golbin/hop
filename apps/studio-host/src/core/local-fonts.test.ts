@@ -25,6 +25,9 @@ describe('local fonts', () => {
     await fonts.detectLocalFonts();
     const record = fonts.resolveRendererLocalFont('HYHeadLineM');
     expect(record?.family).toBe('HY헤드라인M');
+    const style = { weight: 400, slant: 'normal' } as const;
+    expect(fonts.resolveRendererLocalFontCandidates('HYHeadLineM', style)).toEqual([record]);
+    expect(fonts.resolveRendererLocalFontCandidates('Unknown', style)).toEqual([]);
     expect(fonts.getLocalFonts()).not.toContain('HY헤드라인M');
     const data = await fonts.loadRendererLocalFont(record!);
     expect([...new Uint8Array(data!.bytes)]).toEqual([1, 2, 3, 4]);
