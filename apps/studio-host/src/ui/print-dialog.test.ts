@@ -8,7 +8,6 @@ class FakeElement {
   textContent: string | null = '';
   hidden = false;
   children: FakeElement[] = [];
-  dataset: Record<string, string> = {};
   style: Record<string, string> = {};
   tagName: string;
   private attrs = new Map<string, string>();
@@ -20,12 +19,19 @@ class FakeElement {
   setAttribute(name: string, value: string) { this.attrs.set(name, value); }
   getAttribute(name: string) { return this.attrs.get(name) ?? null; }
 
+  parent?: FakeElement;
+  get isConnected() { return Boolean(this.parent); }
+
   appendChild(child: FakeElement): FakeElement {
+    child.parent = this;
     this.children.push(child);
     return child;
   }
 
-  remove(): void {}
+  remove() {
+    if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this);
+    this.parent = undefined;
+  }
 
   querySelector(_selector: string): FakeElement | null {
     return null;
@@ -183,30 +189,12 @@ describe('openPrintDialog', () => {
     expect(doc.renderPageSvg).toHaveBeenCalledWith(2);
 
     const printRoot = fakeDocument.body.children.find((child) => child.id === 'hop-print-root');
-    expect(printRoot?.dataset.pageCount).toBe('3');
     expect(printRoot?.children).toHaveLength(3);
     expect(printRoot?.children.every((page) => (
       page.className === 'hop-print-page'
       && page.children.length === 1
       && page.children[0]?.tagName.toLowerCase() === 'svg'
     ))).toBe(true);
-  });
-
-  it('keeps print content just inside the physical page height', async () => {
-    const doc = {
-      fileName: 'test.hwp',
-      pageCount: 1,
-      getPageInfo: vi.fn(() => pageInfo({ width: 793.7, height: 1122.5 })),
-      renderPageSvg: vi.fn(() => '<svg></svg>'),
-    };
-
-    await openPrintDialog(doc, { print: printMock });
-
-    const printStyle = fakeDocument.head.children.find((child) => child.id === 'hop-print-style');
-    expect(printStyle?.textContent).toContain('@page { size: 210mm 297mm; margin: 0; }');
-    expect(printStyle?.textContent).toContain('height: 1121px;');
-    expect(printStyle?.textContent).toContain('.hop-print-page:last-child');
-    expect(printStyle?.textContent).toContain('break-after: auto;');
   });
 
   it('keeps every page box of a multi-page A4 document below the whole-pixel page height', async () => {
@@ -222,7 +210,40 @@ describe('openPrintDialog', () => {
     const printStyle = fakeDocument.head.children.find((child) => child.id === 'hop-print-style');
     // 297mm - 0.1mm (1122.14px) still spilled every non-last page onto a blank sheet in WebKit.
     expect(printStyle?.textContent).toContain('height: 1121px;');
+    expect(printStyle?.textContent).toContain('@page { size: 210mm 297mm; margin: 0; }');
     expect(printStyle?.textContent).toContain('break-after: page;');
+    expect(printStyle?.textContent).toContain('break-after: auto;');
+  });
+
+  it('prints once with a synchronous callback and isolates cleanup between jobs', async () => {
+    const doc = { fileName: 'a.hwp', pageCount: 1, getPageInfo: () => pageInfo(), renderPageSvg: () => '<svg/>' };
+    const events = vi.mocked(window.addEventListener);
+    const print = vi.fn();
+    await openPrintDialog(doc, { print });
+    const cleanupFirstJob = events.mock.calls[0][1] as () => void;
+    await openPrintDialog(doc, { print });
+    cleanupFirstJob();
+    expect(print).toHaveBeenCalledTimes(2);
+    expect(printMock).not.toHaveBeenCalled();
+    expect(fakeDocument.getElementById('hop-print-root')).not.toBeNull();
+    expect(fakeDocument.getElementById('hop-print-style')).not.toBeNull();
+  });
+
+  it('opens only the latest job if another request arrives during preparation', async () => {
+    const doc = { pageCount: 1, getPageInfo: () => pageInfo(), renderPageSvg: () => '<svg/>' };
+    const first = vi.fn();
+    await Promise.all([openPrintDialog(doc, { print: first }), openPrintDialog(doc)]);
+    expect(first).not.toHaveBeenCalled();
+    expect(printMock).toHaveBeenCalledOnce();
+  });
+
+  it('removes the print shell if a page cannot be rendered', async () => {
+    const doc = { fileName: 'a.hwp', pageCount: 1, getPageInfo: () => pageInfo(),
+      renderPageSvg() { throw new Error('render failed'); } };
+    await expect(openPrintDialog(doc)).rejects.toThrow('render failed');
+    expect(fakeDocument.body.children).toHaveLength(0);
+    expect(fakeDocument.head.children).toHaveLength(0);
+    expect(printMock).not.toHaveBeenCalled();
   });
 
   it('rejects malformed SVG gracefully', async () => {

@@ -2,7 +2,6 @@ import type { PageInfo } from '@/upstream/core';
 import { t } from '../hop-i18n';
 
 interface PrintableDocument {
-  fileName: string;
   pageCount: number;
   getPageInfo(pageNum: number): PageInfo;
   renderPageSvg(pageNum: number): string;
@@ -29,42 +28,40 @@ export async function openPrintDialog(
   if (pageCount === 0) return;
 
   const pageInfo = document.getPageInfo(0);
-  const widthMm = Math.round((pageInfo.width * 25.4) / 96);
-  const heightMm = Math.round((pageInfo.height * 25.4) / 96);
+  const widthMm = Math.round(pageInfo.width / CSS_PX_PER_MM);
+  const heightMm = Math.round(pageInfo.height / CSS_PX_PER_MM);
 
-  const root = renderPrintDocumentShell({
-    fileName: document.fileName,
-    pageCount,
+  const { root, style } = renderPrintDocumentShell({
     widthMm,
     heightMm,
     contentHeightPx: printContentHeightPx(pageInfo.height, heightMm),
   });
-  for (let i = 0; i < pageCount; i += 1) {
-    options.onStatus?.(t('hop.status.preparingPrint', { current: i + 1, total: pageCount }));
-    appendPrintPage(root, document.renderPageSvg(i));
-    if ((i + 1) % 5 === 0 && i + 1 < pageCount) {
-      await nextTask();
-    }
-  }
-
-  options.onStatus?.(t('hop.status.openingPrintDialog'));
-  await nextFrame();
-
-  let cleaned = false;
   let cleanupTimer: number | undefined;
   const cleanup = () => {
-    if (cleaned) return;
-    cleaned = true;
-    if (cleanupTimer !== undefined) window.clearTimeout(cleanupTimer);
-    removePrintDocument();
+    window.removeEventListener('afterprint', cleanup);
+    window.clearTimeout(cleanupTimer);
+    root.remove();
+    style.remove();
   };
-  window.addEventListener('afterprint', cleanup, { once: true });
 
   try {
-    await (options.print?.() ?? window.print());
-    if (!cleaned) cleanupTimer = window.setTimeout(cleanup, 5 * 60 * 1000);
+    for (let i = 0; i < pageCount; i += 1) {
+      options.onStatus?.(t('hop.status.preparingPrint', { current: i + 1, total: pageCount }));
+      appendPrintPage(root, document.renderPageSvg(i));
+      if ((i + 1) % 5 === 0 && i + 1 < pageCount) {
+        await nextTask();
+        if (!root.isConnected) return;
+      }
+    }
+
+    options.onStatus?.(t('hop.status.openingPrintDialog'));
+    await nextFrame();
+    if (!root.isConnected) return;
+    window.addEventListener('afterprint', cleanup, { once: true });
+    if (options.print) await options.print();
+    else window.print();
+    if (root.isConnected) cleanupTimer = window.setTimeout(cleanup, 5 * 60 * 1000);
   } catch (error) {
-    window.removeEventListener('afterprint', cleanup);
     cleanup();
     throw error;
   }
@@ -78,13 +75,12 @@ export function printContentHeightPx(pageHeightPx: number, pageHeightMm: number)
 }
 
 function renderPrintDocumentShell(payload: {
-  fileName: string;
-  pageCount: number;
   widthMm: number;
   heightMm: number;
   contentHeightPx: number;
-}): HTMLElement {
-  removePrintDocument();
+}) {
+  document.getElementById(PRINT_STYLE_ID)?.remove();
+  document.getElementById(PRINT_ROOT_ID)?.remove();
 
   const style = document.createElement('style');
   style.id = PRINT_STYLE_ID;
@@ -137,12 +133,10 @@ function renderPrintDocumentShell(payload: {
   const root = document.createElement('div');
   root.id = PRINT_ROOT_ID;
   root.setAttribute('aria-hidden', 'true');
-  root.dataset.fileName = payload.fileName;
-  root.dataset.pageCount = String(payload.pageCount);
 
   document.head.appendChild(style);
   document.body.appendChild(root);
-  return root;
+  return { root, style };
 }
 
 function appendPrintPage(root: HTMLElement, svg: string): void {
@@ -194,11 +188,6 @@ export function isSafePrintSvgReference(value: string): boolean {
     || normalized.startsWith('data:image/webp;')
     || normalized.startsWith('data:image/bmp;')
     || normalized.startsWith('data:image/svg+xml;');
-}
-
-function removePrintDocument(): void {
-  document.getElementById(PRINT_STYLE_ID)?.remove();
-  document.getElementById(PRINT_ROOT_ID)?.remove();
 }
 
 function nextFrame(): Promise<void> {
