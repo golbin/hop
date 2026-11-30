@@ -5,6 +5,7 @@ type OverrideStrategy = 'extension' | 'fork' | 'contribution';
 
 interface OverrideEntry {
   id: string;
+  specifier?: string;
   strategy: OverrideStrategy;
   reason: string;
 }
@@ -22,13 +23,10 @@ validateManifest(manifest);
 export const hopOverrides = manifest.overrides;
 
 export function createHopOverrides(hopSrc: string) {
-  const aliases = hopOverrides.map(({ id }) => ({
-    find: `@/${id}`,
+  return hopOverrides.map(({ id, specifier }) => ({
+    find: specifier ?? `@/${id}`,
     replacement: resolve(hopSrc, id),
   }));
-  // The upstream hyperlink click handler uses a relative import for this module.
-  aliases.push({ find: '../core/link-navigation', replacement: resolve(hopSrc, 'core/link-navigation') });
-  return aliases;
 }
 
 function validateManifest(candidate: OverrideManifest): void {

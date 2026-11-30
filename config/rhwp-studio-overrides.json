@@ -151,6 +151,7 @@
     },
     {
       "id": "core/link-navigation",
+      "specifier": "../core/link-navigation",
       "strategy": "extension",
       "reason": "Open verified document web links using the desktop browser."
     },
