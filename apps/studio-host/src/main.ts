@@ -68,6 +68,15 @@ const sbPage = () => document.getElementById('sb-page')!;
 const sbSection = () => document.getElementById('sb-section')!;
 const sbZoomVal = () => document.getElementById('sb-zoom-val')!;
 const ZOOM_STEP = 0.1;
+const DOCUMENT_ZOOM_KEY = 'hop.document-zoom';
+let desktopZoomReady = false;
+
+function readDocumentZoom(): number | undefined {
+  try {
+    const zoom = Number(localStorage.getItem(DOCUMENT_ZOOM_KEY));
+    if (Number.isFinite(zoom) && zoom > 0) return zoom;
+  } catch { /* Storage may be unavailable. */ }
+}
 
 const commandRuntime = createCommandRuntime({
   wasm,
@@ -443,6 +452,9 @@ function setupEventListeners(): void {
 
   eventBus.on('zoom-level-display', (zoom) => {
     sbZoomVal().textContent = `${Math.round((zoom as number) * 100)}%`;
+    if (!desktopZoomReady || canvasView?.getViewportManager().isZoomAnimating()) return;
+    try { localStorage.setItem(DOCUMENT_ZOOM_KEY, String(zoom)); }
+    catch { /* Keep zoom controls usable when storage is unavailable. */ }
   });
 
   // 삽입/수정 모드 토글
@@ -523,10 +535,16 @@ async function initializeDocument(
     sbSection().textContent = t('ui.sbSection.text', { p1: 1, p2: totalSections });
     void homeScreen?.refresh(true);
     inputHandler?.deactivate();
-    const desktopZoom = isTauriRuntime() ? canvasView?.getViewportManager().getZoom() : undefined;
+    const desktopViewport = isTauriRuntime() ? canvasView?.getViewportManager() : undefined;
+    const savedZoom = desktopViewport && !desktopZoomReady ? readDocumentZoom() : undefined;
+    const desktopZoom = savedZoom ?? desktopViewport?.getZoom();
+    desktopZoomReady = false;
     await canvasView?.loadDocument();
-    // Upstream's narrow-window auto-fit is for mobile; desktop keeps the chosen zoom.
-    if (desktopZoom !== undefined) canvasView?.getViewportManager().setZoom(desktopZoom);
+    // Keep the desktop zoom even if loading applied upstream's narrow-window auto-fit.
+    if (desktopViewport && desktopZoom !== undefined) {
+      desktopViewport.setZoom(desktopZoom);
+      desktopZoomReady = true;
+    }
     toolbar?.setEnabled(true);
     toolbar?.initFontDropdown(docInfo.fontsUsed);
     toolbar?.initStyleDropdown();
