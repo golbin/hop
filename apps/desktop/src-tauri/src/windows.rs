@@ -45,7 +45,6 @@ pub fn create_editor_window_with_label(app: &AppHandle, label: &str) -> Result<(
     let window = builder
         .build()
         .map_err(|e| crate::ui_text::text_with("window.createFailed", &[&e]))?;
-    install_editor_window_minimum_with_size(&window, geometry.min_width, geometry.min_height);
     configure_editor_webview(app, &window);
     let _ = window.set_focus();
 
@@ -146,23 +145,6 @@ fn clamped_new_window_dimension(preferred: f64, min: f64, max: f64) -> f64 {
         return preferred.max(min);
     }
     preferred.min(max).max(min.min(max))
-}
-
-pub fn install_editor_window_minimum(window: &WebviewWindow) {
-    install_editor_window_minimum_with_size(
-        window,
-        MIN_EDITOR_WINDOW_WIDTH,
-        MIN_EDITOR_WINDOW_HEIGHT,
-    );
-}
-
-fn install_editor_window_minimum_with_size(
-    window: &WebviewWindow,
-    min_width: f64,
-    min_height: f64,
-) {
-    let minimum = LogicalSize::new(min_width, min_height);
-    let _ = window.set_min_size(Some(Size::Logical(minimum)));
 }
 
 pub fn configure_editor_webview(app: &AppHandle, window: &WebviewWindow) {

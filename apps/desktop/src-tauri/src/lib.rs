@@ -57,12 +57,11 @@ pub fn run() {
         .setup(|app| {
             #[cfg(target_os = "macos")]
             menu::install(app)?;
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(target_os = "linux")]
             app.set_menu(tauri::menu::Menu::new(app)?)?;
             #[cfg(not(target_os = "macos"))]
             open_external_documents(app.handle(), startup_document_paths());
             if let Some(window) = app.get_webview_window("main") {
-                windows::install_editor_window_minimum(&window);
                 windows::configure_editor_webview(app.handle(), &window);
             }
             #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
