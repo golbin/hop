@@ -16,11 +16,12 @@ import {
   TableResizeRenderer,
 } from '@/upstream/editor';
 import { Toolbar } from '@/ui/toolbar';
-import { CommandPalette, ContextMenu, MenuBar, MODAL_DIALOG_CLOSED_EVENT, initStyleToolbarOverflow } from '@/upstream/ui';
+import { CommandPalette, MenuBar, MODAL_DIALOG_CLOSED_EVENT, initStyleToolbarOverflow } from '@/upstream/ui';
 import { loadWebFonts } from '@/core/font-loader';
 import { loadStoredLocalFonts } from '@/core/local-fonts';
 import { isSupportedDocumentPath } from '@/core/document-files';
 import { loadDocumentForOpen } from './core/document-open';
+import { HopContextMenu } from './host/context-menu';
 import { initToolbarLabels } from './host/toolbar-labels';
 import { initLanguageMenu } from './host/language';
 import { confirmSaveBeforeReplacingDocument } from '@/upstream/commands';
@@ -150,7 +151,7 @@ async function initialize(): Promise<void> {
 
     // InputHandler에 커맨드 디스패처 및 컨텍스트 메뉴 주입
     inputHandler.setDispatcher(dispatcher);
-    inputHandler.setContextMenu(new ContextMenu(dispatcher, registry));
+    inputHandler.setContextMenu(new HopContextMenu(dispatcher, registry));
     inputHandler.setCommandPalette(new CommandPalette(registry, dispatcher));
     inputHandler.setCellSelectionRenderer(
       new CellSelectionRenderer(container, canvasView.getVirtualScroll()),
